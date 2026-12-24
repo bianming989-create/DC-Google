@@ -276,6 +276,14 @@
 
       <!-- 右侧主题切换与极简按钮 -->
       <div class="flex items-center space-x-2 sm:space-x-3">
+        <button
+          onclick="triggerHumanService()"
+          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 transition cursor-pointer shadow-2xs active:scale-95"
+          title="点击秒级弹出小边微信专属顾问卡片"
+        >
+          <i class="fa-solid fa-headset text-[11px]"></i>
+          <span>小边人工服务</span>
+        </button>
         <a
           href="attachments/Google_Cloud_DigitalChina_Full_Package.zip"
           download
@@ -986,164 +994,301 @@
       input.value = '';
     }
 
+    // 7. AI 权威答疑助手问答与全文语义 RAG 检索引擎
+    const STOP_WORDS = new Set([
+      "一个", "比如", "怎么", "问题", "什么是", "如何", "可以", "以及", "通过",
+      "进行", "针对", "根据", "如果", "但是", "因为", "所以", "这个", "那个",
+      "什么", "请问", "你好", "您好", "我想", "有哪些", "多少", "一下", "怎样",
+      "是不是", "能不能", "为什么", "会有", "要求", "我们", "他们", "你们",
+      "需要", "关于", "对于", "建议", "咨询", "请教", "知道", "详细", "请", "帮忙"
+    ]);
+
+    function tokenizeQuery(q) {
+      const tokens = [];
+      const engTerms = q.match(/[a-z0-9_\-\.]+/gi) || [];
+      for (const t of engTerms) {
+        if (t.length >= 2 && !STOP_WORDS.has(t.toLowerCase())) {
+          tokens.push(t.toLowerCase());
+        }
+      }
+
+      const clean = q.replace(/[^\u4e00-\u9fa5]/g, " ");
+      const parts = clean.split(/\s+/).filter(Boolean);
+      for (const part of parts) {
+        if (part.length >= 2 && part.length <= 6 && !STOP_WORDS.has(part)) {
+          tokens.push(part);
+        }
+        if (part.length >= 4) {
+          for (let i = 0; i <= part.length - 2; i++) {
+            const sub2 = part.substr(i, 2);
+            if (!STOP_WORDS.has(sub2)) tokens.push(sub2);
+            if (i <= part.length - 3) {
+              const sub3 = part.substr(i, 3);
+              if (!STOP_WORDS.has(sub3)) tokens.push(sub3);
+            }
+          }
+        }
+      }
+      return Array.from(new Set(tokens));
+    }
+
+    let globalKnowledgeIndex = null;
+    function getKnowledgeIndex() {
+      if (globalKnowledgeIndex) return globalKnowledgeIndex;
+      const chunks = [];
+      const docTitles = {
+        partner: "Google Cloud 合作伙伴入驻与权益运营实操手册",
+        ge: "Gemini Enterprise 与 Google Antigravity 实操指南",
+        agent: "Gemini Enterprise Agent Platform 零门槛开通与全场景调用指南",
+        home: "GCP & GWS 官方门户与生态全景",
+        security: "GCP / Vertex AI / Gemini API 核心错误代码与官方封号规则"
+      };
+
+      for (const [docKey, content] of Object.entries(docs)) {
+        const parts = content.split(/\n(?=#{1,3}\s)/);
+        let currentMainCategory = "";
+
+        for (const part of parts) {
+          const lines = part.trim().split("\n");
+          const firstLine = lines[0] || "";
+          let headerText = firstLine.replace(/^#+\s*/, "").replace(/[*`_]/g, "").trim();
+
+          if (firstLine.startsWith("## ")) {
+            currentMainCategory = headerText;
+          }
+
+          const bodyText = (firstLine.startsWith("#") ? lines.slice(1) : lines).join("\n").trim();
+          if (!bodyText && !headerText) continue;
+
+          chunks.push({
+            docKey,
+            docTitle: docTitles[docKey] || docKey,
+            category: currentMainCategory || docTitles[docKey] || docKey,
+            title: headerText || currentMainCategory || "核心条目",
+            rawContent: bodyText,
+            fullText: (headerText + "\n" + currentMainCategory + "\n" + bodyText).toLowerCase()
+          });
+        }
+      }
+      globalKnowledgeIndex = chunks;
+      return chunks;
+    }
+
     function askQuestion(query) {
       const lower = query.toLowerCase();
-      if (lower.includes('小边') || lower.includes('人工') || lower.includes('微信') || lower.includes('联系方式') || lower.includes('bianbm')) {
+      // 如果明确要求人工/微信/联系方式，直接弹出微信号卡片
+      if (lower.includes("小边") || lower.includes("人工") || lower.includes("微信") || lower.includes("联系方式") || lower.includes("bianbm") || lower.includes("电话") || lower.includes("加v")) {
         triggerHumanService();
         return;
       }
 
-      const chat = document.getElementById('chatMessages');
+      const chat = document.getElementById("chatMessages");
       if (!chat) return;
 
-      const userBubble = document.createElement('div');
-      userBubble.className = 'flex justify-end';
+      const userBubble = document.createElement("div");
+      userBubble.className = "flex justify-end";
       userBubble.innerHTML = `
         <div class="bg-blue-600 text-white p-2.5 rounded-2xl max-w-[85%] text-xs leading-relaxed shadow-sm">
-          ${query}
+          ${escapeHtml(query)}
         </div>
       `;
       chat.appendChild(userBubble);
       chat.scrollTop = chat.scrollHeight;
 
       setTimeout(() => {
-        const botBubble = document.createElement('div');
-        botBubble.className = 'bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-2.5 rounded-2xl border border-[var(--apple-border)] leading-relaxed text-xs';
-        botBubble.innerHTML = marked.parse(matchKnowledge(query));
+        const { answer, uncertain } = matchKnowledge(query);
+        const botBubble = document.createElement("div");
+        botBubble.className = "bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-3 rounded-2xl border border-[var(--apple-border)] leading-relaxed text-xs space-y-2";
+        botBubble.innerHTML = marked.parse(answer);
         chat.appendChild(botBubble);
         chat.scrollTop = chat.scrollHeight;
-      }, 300);
+
+        // 如果资料不确定/无准确权威条款，自动弹出小边微信卡片 Modal，确保用户无遗漏
+        if (uncertain) {
+          setTimeout(() => {
+            openWechatModal();
+          }, 500);
+        }
+      }, 250);
     }
 
     function matchKnowledge(q) {
       const lower = q.toLowerCase();
 
-      if (lower.includes('三者不一致') || lower.includes('封号') || lower.includes('冻结') || lower.includes('风控') || lower.includes('申诉')) {
-        return `**GCP 官方封号与“三者不一致”风控红线权威解答**：
-1. **什么是“三者不一致”**：项目绑定的域名（Domain）、项目所有者邮箱（Owner Email）、结算扣款邮箱（Billing Email）三者主体或域名无法对应。
-2. **为什么极易被封**：Google Payments 与反欺诈模型判定其具有黑产盗刷（Stolen Card）、账号劫持、多账号套利免试用金等极高危特征，会直接触发预防性冻结（Suspension）。
-3. **如何规避**：
-   - 建立显式 IAM 权限互通：将结算邮箱添加进项目 IAM 角色，并在结算账号中将技术负责人邮箱加入 Payments Contacts；
-   - 提前在 pay.google.com 完成身份验证（KYC）；
-   - 使用统一域名 Google Workspace / Cloud Identity 企业组织；
-   - 通过神州数码（DC HK）等官方总代渠道挂载子账单，由总代信用授信背书，免去信用卡风控风险。
-4. **解封申诉三要素**：明确双方劳动或商务合同关系、提供付款人银行账单与营业执照、出具技术安全整改声明。`;
+      // 1. 高频硬核业务精准直答
+      if (lower.includes("三者不一致") || (lower.includes("域名") && lower.includes("邮箱") && lower.includes("封号"))) {
+        return {
+          uncertain: false,
+          answer: `**GCP 官方封号与“三者不一致”风控红线权威解答**：\n\n1. **什么是“三者不一致”**：项目绑定的域名（Domain）、项目所有者邮箱（Owner Email）、结算扣款邮箱（Billing Email）三者主体或域名无法对应。\n2. **为什么极易被封**：Google Payments 与反欺诈模型判定其具有黑产盗刷（Stolen Card）、账号劫持、多账号套利免试用金等极高危特征，会直接触发预防性冻结（Suspension）。\n3. **如何规避**：\n   - 建立显式 IAM 权限互通：将结算邮箱添加进项目 IAM 角色，并在结算账号中将技术负责人邮箱加入 Payments Contacts；\n   - 提前在 pay.google.com 完成身份验证（KYC）；\n   - 使用统一域名 Google Workspace / Cloud Identity 企业组织；\n   - 通过神州数码（DC HK）等官方总代渠道挂载子账单，由总代信用授信背书，免去信用卡风控风险。\n4. **解封申诉三要素**：明确双方劳动或商务合同关系、提供付款人银行账单与营业执照、出具技术安全整改声明。\n\n> 来源文档：【核心错误代码与官方封号规则】 -> 3. “三者不一致”风控红线`
+        };
       }
 
-      if (lower.includes('429') || lower.includes('resource_exhausted') || lower.includes('限流') || lower.includes('quota') || lower.includes('配额')) {
-        return `**429 RESOURCE_EXHAUSTED 错误排查与处理**：
-1. **触发原因**：超过了项目的 RPM（每分钟请求数）或 TPM（每分钟 Token 数量）配额限制，或遇到后端临时突发流量高峰。
-2. **处理建议**：
-   - 客户端立即启用**带随机抖动的指数退避重试 (Exponential Backoff)**；
-   - 若业务常规量持续触发，在 Google Cloud Console -> IAM & Admin -> Quotas 申请提高配额；
-   - 或采购预留吞吐量（Provisioned Throughput）保障高并发生产 SLA。`;
+      if (lower.includes("429") || lower.includes("resource_exhausted") || lower.includes("限流")) {
+        return {
+          uncertain: false,
+          answer: `**429 RESOURCE_EXHAUSTED 错误排查与处理**：\n\n1. **触发原因**：超过了项目的 RPM（每分钟请求数）或 TPM（每分钟 Token 数量）配额限制，或遇到后端临时突发流量高峰。\n2. **处理建议**：\n   - 客户端立即启用**带随机抖动的指数退避重试 (Exponential Backoff)**；\n   - 若业务常规量持续触发，在 Google Cloud Console -> IAM & Admin -> Quotas 申请提高配额；\n   - 或采购预留吞吐量（Provisioned Throughput）保障高并发生产 SLA。\n\n> 来源文档：【核心错误代码与官方封号规则】 -> 模块一：错误代码汇总`
+        };
       }
 
-      if (lower.includes('403') || lower.includes('permission_denied') || lower.includes('401') || lower.includes('unauthenticated')) {
-        return `**401 / 403 权限与认证错误排查**：
-- **401 UNAUTHENTICATED**：凭据失效。检查 \`gcloud auth print-access-token\` 是否过期，或 API Key 是否损坏。
-- **403 PERMISSION_DENIED**：
-  1. 服务账号缺少 \`roles/aiplatform.user\` 或 \`roles/discoveryengine.user\` 角色；
-  2. GCP 项目未启用 \`aiplatform.googleapis.com\`；
-  3. 多模态输入时对 Cloud Storage 存储桶缺少读取权限。`;
+      if (lower.includes("403") || lower.includes("permission_denied") || lower.includes("401") || lower.includes("unauthenticated")) {
+        return {
+          uncertain: false,
+          answer: `**401 / 403 权限与认证错误排查**：\n\n- **401 UNAUTHENTICATED**：凭据失效。检查 \`gcloud auth print-access-token\` 是否过期，或 API Key 是否损坏。\n- **403 PERMISSION_DENIED**：\n  1. 服务账号缺少 \`roles/aiplatform.user\` 或 \`roles/discoveryengine.user\` 角色；\n  2. GCP 项目未启用 \`aiplatform.googleapis.com\`；\n  3. 多模态输入时对 Cloud Storage 存储桶缺少读取权限。\n\n> 来源文档：【核心错误代码与官方封号规则】 -> 模块一：错误代码汇总`
+        };
       }
 
-      if (lower.includes('safety') || lower.includes('finishreason') || lower.includes('拦截') || lower.includes('recitation')) {
-        return `**HTTP 200 下返回为空（finishReason 拦截）说明**：
-- **SAFETY**：触发 Google 内容安全过滤器阈值（仇恨、骚扰、色情、危险内容）。可在请求中调整 SafetySettings 或优化 Prompt。
-- **RECITATION**：生成内容与受版权保护语料高度重合，被版权保护拦截。
-- **MAX_TOKENS**：生成的 Token 达到请求设定的上限，内容被截断。可在请求参数中调大 \`maxOutputTokens\`。`;
+      if (lower.includes("ea") || lower.includes("edg") || lower.includes("企业协议")) {
+        return {
+          uncertain: false,
+          answer: `**企业协议 EA (Enterprise Agreement) 与 EDG 核心解答**：\n\n1. **准入门槛**：面向年度云支出在 $10万~$100万 美元以上的规模型企业客户。\n2. **专属折扣特批 (EDG)**：原厂联合神州数码共同申请专属折扣矩阵（通常在 10%~35%+）。\n3. **跨境授信风控**：支持神州数码香港主体（DC HK）离岸美金结算或国内对公人民币专票结算，签署《四方协议》与《股东会担保决议》提供 30~60 天信用账期。\n4. **特权与保障**：配备专属架构师 (TAM)，并优先开通 Gemini 4 与 GPU (TPU v5p/H100) 保供通道。\n\n> 来源文档：【合作伙伴入驻实操手册】 -> 类别二：商务签约与三方风控`
+        };
       }
 
-      if (lower.includes('ea') || lower.includes('edg') || lower.includes('企业协议') || lower.includes('特批')) {
-        return `**企业协议 EA (Enterprise Agreement) 与 EDG 核心解答**：
-1. **准入门槛**：面向年度云支出在 $10万~$100万 美元以上的规模型企业客户。
-2. **专属折扣特批 (EDG)**：原厂联合神州数码共同申请专属折扣矩阵（通常在 10%~35%+）。
-3. **跨境授信风控**：支持神州数码香港主体（DC HK）离岸美金结算或国内对公人民币专票结算，签署《四方协议》与《股东会担保决议》提供 30~60 天信用账期。
-4. **特权与保障**：配备专属架构师 (TAM)，并优先开通 Gemini 4 与 GPU (TPU v5p/H100) 保供通道。`;
+      if (lower.includes("fsp") || lower.includes("灵活支出") || lower.includes("spend plan")) {
+        return {
+          uncertain: false,
+          answer: `**灵活支出计划 FSP (Flexible Spend Plan) 四大铁律**：\n\n1. **不可逆性**：1 年期或 3 年期合同生效后，承诺期内绝对不可中途降级、暂停或提前终止合同；\n2. **跨代跨区通用**：支持 Compute Engine 跨代（N1/N2/N4/C3/C4 等）与跨区域抵扣，支持无服务器 Cloud Run 与 GKE 容器算力；\n3. **优先扣减与兜底**：系统每小时先自动冲抵高折扣 Resource CUD，剩余算力由 FSP 兜底抵扣；超出承诺量部分按按需价格（或 EA 折扣价）计费；\n4. **未达标惩罚**：若实际消费低于每小时承诺额（Commitment），仍将按全额承诺额扣费。\n\n> 来源文档：【合作伙伴入驻实操手册】 -> 类别六：GE 权益与 FSP 支出计划落地`
+        };
       }
 
-      if (lower.includes('fsp') || lower.includes('灵活支出') || lower.includes('spend plan')) {
-        return `**灵活支出计划 FSP (Flexible Spend Plan) 四大铁律**：
-1. **不可逆性**：1 年期或 3 年期合同生效后，承诺期内绝对不可中途降级、暂停或解约。
-2. **按月清零 (Use-it-or-Lose-it)**：当月未用尽额度不可结转至次月，仍按承诺保底扣费（建议按基线 70%~80% 签署）。
-3. **超额同享平权折扣**：业务高峰超出承诺额度的部分，全自动继续享受同等折扣。
-4. **跨区跨代自动对冲**：跨机型升级（N2->C3/C4）、跨可用区漂移、Vertex AI 模型调用均自动抵扣！1 年期约 10%~17% 折扣，3 年期约 20%~28% 折扣。`;
+      if (lower.includes("cud") || lower.includes("承诺使用折扣")) {
+        return {
+          uncertain: false,
+          answer: `**承诺使用折扣 CUD (Committed Use Discounts) 选型模型**：\n\n1. **Resource CUD (资源型)**：锁定特定区域的 vCPU/内存/GPU 物理量。折扣极深：1 年期约 37%，3 年期最高可达 55%~70%（如 GPU 与内存型实例），适合 7x24 常驻数据库与核心集群。\n2. **Spend CUD (支出型)**：锁定 PaaS 产品金额（BigQuery/Spanner/Cloud Run），1 年期约 20%~25%，3 年期约 40%。\n3. **FinOps 黄金组合拳**：50% 基线常驻采用 3 年 Resource CUD，30% 浮动用 1/3 年 FSP，20% 峰值用 Spot VM 或 EA 按需价！\n\n> 来源文档：【合作伙伴入驻实操手册】 -> 类别六：GE 权益与 FSP 支出计划落地`
+        };
       }
 
-      if (lower.includes('cud') || lower.includes('承诺使用折扣') || lower.includes('committed use')) {
-        return `**承诺使用折扣 CUD (Committed Use Discounts) 核心解答**：
-1. **Resource CUD (资源型)**：锁定特定区域的 vCPU/内存/GPU 物理量。折扣极深：1 年期约 37%，3 年期最高可达 55%~70%（如 GPU 与内存型实例），适合 7x24 常驻数据库与核心集群。
-2. **Spend CUD (支出型)**：锁定 PaaS 产品金额（BigQuery/Spanner/Cloud Run），1 年期约 20%~25%，3 年期约 40%。
-3. **FinOps 黄金组合拳**：50% 基线常驻采用 3 年 Resource CUD，30% 浮动用 1/3 年 FSP，20% 峰值用 Spot VM 或 EA 按需价！`;
+      if (lower.includes("证书") || lower.includes("select") || lower.includes("12张")) {
+        return {
+          uncertain: false,
+          answer: `**Select 升级 12 张证书矩阵与考券规则**：\n\n- **核心业务/商务认证**：数字转型认证（Digital Leader）、商业技能认证（销售与售前）共需 4~6 张；\n- **技术工程师认证**：云架构师（PCA）、网络工程师（PCNE）、数据工程师（PCDE）共需 4~6 张；\n- **通关门槛**：至少 12 张有效专业证书，并完成 3 个实名商机报备（Deal Reg）。通过后返点从 5% 跳升至 8%~12%！\n\n> 来源文档：【合作伙伴入驻实操手册】 -> 类别五：Select 升级 12 证书四重门`
+        };
       }
 
-      if (lower.includes('gcp') || lower.includes('gws') || lower.includes('官网') || lower.includes('控制台') || lower.includes('文档') || lower.includes('首页')) {
-        return `**GCP & GWS 官方生态与直达入口**：
-1. **GCP 官网与控制台**：[cloud.google.com](https://cloud.google.com/)，控制台：[console.cloud.google.com](https://console.cloud.google.com/)，文档：[cloud.google.com/docs](https://cloud.google.com/docs)。
-2. **Google Workspace 官网与管理台**：[workspace.google.com](https://workspace.google.com/)，管理控制台：[admin.google.com](https://admin.google.com/)。
-3. 您可以点击左侧侧边栏的 **【首页】** 查看完整的官方全景介绍与官方文档直达链接！`;
+      if (lower.includes("计费") && (lower.includes("边界") || lower.includes("studio") || lower.includes("agent platform"))) {
+        return {
+          uncertain: false,
+          answer: `**计费归属边界判定法则**：\n\n- **Agent Platform (Vertex AI)**：走 Google Cloud 子账单（Sub-billing），由神州数码统一记账出具对公账单与专票，支持 FSP 对冲与返点；\n- **Google AI Studio**：通过信用卡个人直接绑定绑卡消费，**无法纳入总代账单**，无官方返点，不支持对公税票。企业必须开通企业级 Agent Platform！\n\n> 来源文档：【Gemini Enterprise Agent Platform 指南】 -> 1. 计费边界详细归属表`
+        };
       }
 
-      if (lower.includes('协议') || lower.includes('四方') || lower.includes('担保') || lower.includes('风控')) {
-        return `**三份法务与风控协议核心要点**：
-1. **海外转售合同**：出海实体与香港神州数码（DC HK）直签，确立美金信用结算关系；
-2. **四方框架协议**：国内关联公司为海外实体提供连带清偿连带责任；
-3. **股东会决议**：国内公司股东大会出具无上限保证担保决议，确保法律闭环与授信额度。`;
+      // 2. 深入全站 5 份材料进行语义分词检索 (RAG)
+      const chunks = getKnowledgeIndex();
+      const tokens = tokenizeQuery(q);
+
+      if (tokens.length === 0) {
+        return getWechatFallback(q);
       }
 
-      if (lower.includes('证书') || lower.includes('select') || lower.includes('12张')) {
-        return `**Select 升级 12 张证书矩阵要求**：
-- **核心业务/商务认证**：数字转型认证（Digital Leader）、商业技能认证（销售与售前）共需 4~6 张；
-- **技术工程师认证**：云架构师（PCA）、网络工程师（PCNE）、数据工程师（PCDE）共需 4~6 张；
-- **通关门槛**：至少 12 张有效专业证书，并完成 3 个实名商机报备（Deal Reg）。通过后返点从 5% 跳升至 8%~12%！`;
+      let bestMatch = null;
+      let maxScore = 0;
+      let matchedTerms = [];
+
+      for (const chunk of chunks) {
+        let score = 0;
+        const lowerTitle = chunk.title.toLowerCase();
+        const lowerCat = chunk.category.toLowerCase();
+        const lowerText = chunk.fullText;
+        const currentMatches = [];
+
+        // 完整短语匹配
+        if (q.length >= 3 && lowerTitle.includes(q)) {
+          score += 55;
+          currentMatches.push(q);
+        } else if (q.length >= 4 && lowerText.includes(q)) {
+          score += 28;
+          currentMatches.push(q);
+        }
+
+        // 分词权重
+        for (const t of tokens) {
+          if (lowerTitle.includes(t)) {
+            score += (t.length >= 3 ? 18 : 10);
+            currentMatches.push(t);
+          } else if (lowerCat.includes(t)) {
+            score += (t.length >= 3 ? 10 : 6);
+            currentMatches.push(t);
+          } else if (lowerText.includes(t)) {
+            const count = (lowerText.split(t).length - 1);
+            score += Math.min(count, 4) * (t.length >= 3 ? 4 : 2);
+            currentMatches.push(t);
+          }
+        }
+
+        if (currentMatches.length > 0 && score > maxScore) {
+          maxScore = score;
+          bestMatch = chunk;
+          matchedTerms = currentMatches;
+        }
       }
 
-      if (lower.includes('白名单') || lower.includes('开白') || lower.includes('gemini 4') || lower.includes('chat')) {
-        return `**调用 Gemini 4 与模型开白流程**：
-1. **开白机制**：Gemini 4（Neon/Carbon/Hydrogen）当前需通过总代神州数码报备，原厂审核通过后绑定项目 Project ID；
-2. **权限配置**：需在 IAM 中为服务账号赋予 \`roles/aiplatform.user\` 与 Vertex AI 专用权限；
-3. **调用测试**：开白后即可使用 Vertex AI SDK 或 REST API 直接调用，计费直接对冲 FSP 或从席位池扣除。`;
+      // 置信度阈值：score >= 12 判定为准确回答
+      if (bestMatch && maxScore >= 12) {
+        const rawLines = bestMatch.rawContent.split("\n").filter(l => l.trim().length > 0 && !l.startsWith("---"));
+        let extractedText = rawLines.slice(0, 10).join("\n");
+        if (extractedText.length > 600) extractedText = extractedText.substring(0, 600) + "...";
+
+        return {
+          uncertain: false,
+          answer: `**【官方知识库解答】针对 "${escapeHtml(q)}"：**\n\n📌 **依据章节**：\`${bestMatch.docTitle} > ${bestMatch.title}\`\n\n${extractedText}\n\n---\n💡 *如需结合您企业实际主体与业务场景深入评估，可随时点击下方「小边人工服务」或添加顾问微信 **BIANBM**。*`
+        };
       }
 
-      if (lower.includes('计费') || lower.includes('边界') || lower.includes('归属') || lower.includes('studio')) {
-        return `**计费归属边界判定法则**：
-- **Agent Platform (Vertex AI)**：走 Google Cloud 子账单（Sub-billing），由神州数码统一记账出具对公账单与专票，支持 FSP 对冲与返点；
-- **Google AI Studio**：通过信用卡个人直接绑定绑卡消费，**无法纳入总代账单**，无官方返点，不支持对公税票。企业必须开通企业级 Agent Platform！`;
-      }
-
-      if (lower.includes('存疑') || lower.includes('问题') || lower.includes('待确认')) {
-        return `**当前业务与政策存疑清单（待业务确认）**：
-1. **域名后缀例外**：除严禁 \`.cn\` 外，大陆托管的 \`.com\` 或国别后缀（\`.hk\` / \`.cc\`）是否有白名单审核例外？
-2. **担保公司实缴要求**：国内四方协议担保公司是否有实缴资本底线要求？小微团队是否可用保证金抵扣？
-3. **FSP 席位费抵扣**：Gemini Enterprise 席位月费（\$30/\$50）是否可折抵 FSP 承诺底线？
-4. **考券发放规则**：初始提供的 3~5 张考券有效期与核销机制具体政策。`;
-      }
-
-      return `**知识库查询提示**：
-针对您的问题 **"${q}"**，建议在左侧菜单选择对应的模块：
-- 若咨询主体与协议，点击左侧 **【合作伙伴与总代体系】** 下的第 1、2 项；
-- 若咨询 Gemini Enterprise 开通，点击 **【Cloud 与Gemini Enterprice 说明】**；
-- 若咨询模型调用与密钥，点击 **【Gemini Enterprice Agent Platform】**；
-- 官方材料与合同可随时在右上方卡片直接在线查看或下载。`;
+      // 3. 不准确 / 存疑 / 资料库未收录：统一给出专属微信 BIANBM 并触发弹窗
+      return getWechatFallback(q);
     }
 
-    // 7.1 小边人工服务与微信号复制交互（全局暴露）
+    function getWechatFallback(q) {
+      return {
+        uncertain: true,
+        answer: `👋 针对您咨询的问题 **"${escapeHtml(q)}"**，全站官方资料中暂未收录完全一致的绝对权威条款，或该场景属于原厂/总代需个案特批的业务。\n\n为避免政策口径差异影响您的业务合规入驻与资质审批，建议直接联系专属顾问**小边**进行 1 对 1 确认：\n\n<div class="my-3 p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500/12 via-emerald-500/6 to-teal-500/10 border border-emerald-500/30 flex items-center justify-between gap-3 shadow-2xs">\n  <div class="flex items-center gap-2.5 min-w-0">\n    <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-lg shadow-xs flex-shrink-0">\n      <i class="fa-brands fa-weixin"></i>\n    </div>\n    <div class="min-w-0">\n      <div class="text-[10px] text-[var(--apple-sub)] font-medium">官方专属顾问微信</div>\n      <div class="font-mono text-base font-extrabold text-emerald-600 dark:text-emerald-400 tracking-wider">BIANBM</div>\n    </div>\n  </div>\n  <button onclick="copyWechatText('BIANBM', this)" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 flex-shrink-0 cursor-pointer">\n    <i class="fa-regular fa-copy text-xs"></i>\n    <span>一键复制</span>\n  </button>\n</div>\n\n可点击一键复制微信号 **BIANBM**，小边将为您提供 1 对 1 即时业务咨询与官方加急协助！`
+      };
+    }
+
+    // 7.1 小边专属微信号居中弹窗卡片控制
+    function openWechatModal() {
+      const modal = document.getElementById("wechatCardModal");
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        document.body.style.overflow = "hidden";
+      }
+    }
+
+    function closeWechatModal() {
+      const modal = document.getElementById("wechatCardModal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        document.body.style.overflow = "";
+      }
+    }
+
+    // 监听 ESC 键关闭微信号弹窗
+    window.addEventListener("keydown", function(e) {
+      if (e.key === "Escape") {
+        closeWechatModal();
+      }
+    });
+
+    // 7.2 小边人工服务统一触发入口（秒级弹出卡片 + 聊天流展示）
     function triggerHumanService() {
-      const chat = document.getElementById('chatMessages');
+      // 1. 立刻秒级居中弹出微信号卡片弹窗
+      openWechatModal();
+
+      // 2. 同时在 AI 答疑消息流中展示专属卡片（若右侧容器存在）
+      const chat = document.getElementById("chatMessages");
       if (!chat) return;
 
-      // 用户提问气泡
-      const userBubble = document.createElement('div');
-      userBubble.className = 'bg-blue-600 text-white p-2.5 rounded-2xl ml-auto max-w-[85%] leading-relaxed text-xs shadow-xs';
+      const userBubble = document.createElement("div");
+      userBubble.className = "bg-blue-600 text-white p-2.5 rounded-2xl ml-auto max-w-[85%] leading-relaxed text-xs shadow-xs";
       userBubble.innerHTML = '<i class="fa-solid fa-headset mr-1"></i> 小边人工服务';
       chat.appendChild(userBubble);
       chat.scrollTop = chat.scrollHeight;
 
-      // 顾问精美回复卡片
       setTimeout(() => {
-        const botBubble = document.createElement('div');
-        botBubble.className = 'bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-3.5 rounded-2xl border border-emerald-500/30 leading-relaxed text-xs shadow-sm space-y-2.5';
+        const botBubble = document.createElement("div");
+        botBubble.className = "bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-3.5 rounded-2xl border border-emerald-500/30 leading-relaxed text-xs shadow-sm space-y-2.5";
         botBubble.innerHTML = `
           <div class="text-[13px] font-bold text-[var(--apple-text)] flex items-center gap-1.5">
             <span>👋 请添加微信 <strong class="text-emerald-600 dark:text-emerald-400 font-mono tracking-wider">BIANBM</strong></span>
@@ -1175,10 +1320,20 @@
         `;
         chat.appendChild(botBubble);
         chat.scrollTop = chat.scrollHeight;
-      }, 250);
+      }, 200);
     }
 
-    function copyWechatText(wechatId, btn) {
+    // 7.3 微信号一键复制通用处理函数（兼顾直接调用与指定元素调用）
+    function copyWechatText(arg1, arg2) {
+      let wechatId = "BIANBM";
+      let btn = null;
+      if (typeof arg1 === "string") {
+        wechatId = arg1;
+        btn = arg2;
+      } else if (arg1 && arg1.nodeType) {
+        btn = arg1;
+      }
+
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(wechatId).then(() => {
           showCopySuccess(btn);
@@ -1191,17 +1346,17 @@
     }
 
     function fallbackCopyText(text, btn) {
-      const textarea = document.createElement('textarea');
+      const textarea = document.createElement("textarea");
       textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
       document.body.appendChild(textarea);
       textarea.select();
       try {
-        document.execCommand('copy');
+        document.execCommand("copy");
         showCopySuccess(btn);
       } catch (err) {
-        alert('请手动复制微信号: ' + text);
+        alert("请手动复制微信号: " + text);
       }
       document.body.removeChild(textarea);
     }
@@ -1210,16 +1365,18 @@
       if (!btn) return;
       const originalHtml = btn.innerHTML;
       btn.innerHTML = '<i class="fa-solid fa-check text-[11px]"></i> 已复制微信!';
-      btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
-      btn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+      btn.classList.remove("bg-emerald-500", "hover:bg-emerald-600");
+      btn.classList.add("bg-blue-600", "hover:bg-blue-700");
       setTimeout(() => {
         btn.innerHTML = originalHtml;
-        btn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
-        btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+        btn.classList.remove("bg-blue-600", "hover:bg-blue-700");
+        btn.classList.add("bg-emerald-500", "hover:bg-emerald-600");
       }, 2000);
     }
 
     // 显式挂载到全局 window 确保内联 onclick 可直接执行
+    window.openWechatModal = openWechatModal;
+    window.closeWechatModal = closeWechatModal;
     window.triggerHumanService = triggerHumanService;
     window.copyWechatText = copyWechatText;
 
@@ -1249,5 +1406,89 @@
     updateBreadcrumbs('home', 'GCP & GWS 官方介绍与生态全景');
     renderDoc('home');
 </script>
+  <!-- ========================================== -->
+  <!-- 小边专属人工服务 - 居中弹窗卡片 (WeChat Modal) -->
+  <!-- ========================================== -->
+  <div
+    id="wechatCardModal"
+    class="fixed inset-0 z-[999] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity duration-200 select-none"
+    role="dialog"
+    aria-modal="true"
+  >
+    <!-- 背景遮罩点击关闭 -->
+    <div class="fixed inset-0" onclick="closeWechatModal()"></div>
+
+    <!-- 弹窗主体卡片 -->
+    <div
+      class="relative w-full max-w-sm sm:max-w-md bg-white dark:bg-[#1c1c1e] text-[var(--apple-text)] rounded-3xl p-6 sm:p-7 shadow-2xl border border-[var(--apple-border)] z-10 transform transition-all duration-300 flex flex-col items-center text-center scale-100"
+      onclick="event.stopPropagation()"
+    >
+      <!-- 右上角关闭按钮 -->
+      <button
+        onclick="closeWechatModal()"
+        class="absolute right-4 top-4 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 text-[var(--apple-sub)] hover:text-[var(--apple-text)] transition flex items-center justify-center cursor-pointer"
+        title="关闭"
+      >
+        <i class="fa-solid fa-xmark text-sm"></i>
+      </button>
+
+      <!-- 顾问头像/服务图标 -->
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center text-2xl shadow-lg shadow-emerald-500/25 mb-3.5">
+        <i class="fa-solid fa-headset"></i>
+      </div>
+
+      <!-- 状态胶囊 -->
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold mb-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>Google Cloud & DC HK 官方专属顾问</span>
+      </div>
+
+      <h3 class="text-xl font-extrabold text-[var(--apple-text)] tracking-tight">小边专属人工咨询服务</h3>
+      <p class="text-xs text-[var(--apple-sub)] mt-1 max-w-xs leading-relaxed">
+        提供海外主体合规、四方协议风控、FSP 测算及开白 1 对 1 快速响应
+      </p>
+
+      <!-- 微信号核心展示区 -->
+      <div class="w-full my-4 p-4 rounded-2xl bg-gradient-to-br from-emerald-500/12 via-emerald-500/6 to-teal-500/10 border border-emerald-500/30 flex flex-col items-center gap-2.5 shadow-2xs">
+        <div class="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+          <i class="fa-brands fa-weixin text-base"></i>
+          <span>专属顾问微信号</span>
+        </div>
+        <div id="modalWechatText" class="font-mono text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-wider select-all py-0.5">
+          BIANBM
+        </div>
+        <button
+          id="modalCopyBtn"
+          onclick="copyWechatText(BIANBM, this)"
+          class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer group"
+        >
+          <i class="fa-regular fa-copy group-hover:scale-110 transition-transform"></i>
+          <span>一键复制微信号</span>
+        </button>
+      </div>
+
+      <!-- 服务范围提示 -->
+      <div class="w-full text-left bg-black/[0.02] dark:bg-white/[0.03] p-3 rounded-xl border border-[var(--apple-border)] text-[11px] text-[var(--apple-sub)] space-y-1 mb-4">
+        <div class="font-semibold text-[var(--apple-text)] flex items-center gap-1.5 mb-1">
+          <i class="fa-solid fa-circle-check text-emerald-500 text-[10px]"></i> 1对1 咨询服务范围：
+        </div>
+        <div class="pl-3.5 space-y-0.5">
+          <div>• 海外主体合规与 Cloud Identity 免费开通加急</div>
+          <div>• 神州数码四方协议、国内连带保证与授信账期</div>
+          <div>• Partner Network Hub 绑定总代与商机报备</div>
+          <div>• EA / FSP 架构折扣测算、12张考券领取与申诉</div>
+        </div>
+      </div>
+
+      <!-- 底部关闭按钮 -->
+      <button
+        onclick="closeWechatModal()"
+        class="w-full py-2 text-xs font-medium text-[var(--apple-sub)] hover:text-[var(--apple-text)] transition cursor-pointer"
+      >
+        稍后再说 / 关闭窗口
+      </button>
+    </div>
+  </div>
+
 </body>
 </html>
