@@ -312,7 +312,6 @@
       <!-- 侧边栏标头 -->
       <div class="flex items-center justify-between pb-3 mb-3 border-b border-[var(--apple-border)]">
         <span class="text-xs font-bold text-[var(--apple-text)] tracking-wider">目录概览</span>
-        <span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono font-medium">官方最新版</span>
       </div>
 
       <div class="flex-1 overflow-y-auto pr-1 space-y-4">
@@ -544,7 +543,6 @@
           <div class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse"></div>
           <h3 class="text-xs sm:text-sm font-bold text-[var(--apple-text)]">AI 权威答疑助手</h3>
         </div>
-        <span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-mono font-medium">小边在线</span>
       </div>
 
       <!-- 聊天消息流 -->
@@ -555,12 +553,27 @@
         </div>
       </div>
 
-      <!-- 快捷提问气泡 -->
-      <div class="py-2.5 flex flex-wrap gap-1.5 text-[11px] border-t border-[var(--apple-border)] flex-shrink-0">
-        <button onclick="triggerHumanService()" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold hover:bg-emerald-500/25 transition flex items-center gap-1 shadow-2xs">
-          <i class="fa-solid fa-headset text-[10px]"></i>
-          <span>小边人工服务</span>
+      <!-- 小边专属人工服务独立大按钮（放大单独成排） -->
+      <div class="pt-2.5 pb-1 border-t border-[var(--apple-border)] flex-shrink-0">
+        <button
+          onclick="triggerHumanService()"
+          class="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500/15 via-emerald-500/10 to-teal-500/15 hover:from-emerald-500/25 hover:to-teal-500/25 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold text-xs transition-all duration-200 flex items-center justify-between group shadow-2xs hover:shadow-sm active:scale-[0.99] cursor-pointer"
+        >
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-emerald-500 text-white flex items-center justify-center text-xs shadow-xs group-hover:scale-110 transition-transform">
+              <i class="fa-solid fa-headset"></i>
+            </span>
+            <span class="tracking-wide text-xs sm:text-sm">小边人工服务</span>
+          </span>
+          <span class="flex items-center gap-1.5 text-[11px] font-normal text-emerald-600/80 dark:text-emerald-400/80">
+            <span>专属咨询</span>
+            <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition-transform"></i>
+          </span>
         </button>
+      </div>
+
+      <!-- 快捷提问气泡 -->
+      <div class="py-2 flex flex-wrap gap-1.5 text-[11px] flex-shrink-0">
         <button onclick="askPreset('为什么三者不一致会导致GCP封号与项目冻结？')" class="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition truncate max-w-full">
           三者不一致封号？
         </button>
@@ -1107,44 +1120,42 @@
       // 用户提问气泡
       const userBubble = document.createElement('div');
       userBubble.className = 'bg-blue-600 text-white p-2.5 rounded-2xl ml-auto max-w-[85%] leading-relaxed text-xs shadow-xs';
-      userBubble.innerHTML = '<i class="fa-solid fa-headset mr-1"></i> 呼叫小边人工服务';
+      userBubble.innerHTML = '<i class="fa-solid fa-headset mr-1"></i> 小边人工服务';
       chat.appendChild(userBubble);
       chat.scrollTop = chat.scrollHeight;
 
-      // 顾问回复卡片
+      // 顾问精美回复卡片
       setTimeout(() => {
         const botBubble = document.createElement('div');
-        botBubble.className = 'bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-3 rounded-2xl border border-emerald-500/30 leading-relaxed text-xs shadow-sm space-y-2';
+        botBubble.className = 'bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-3.5 rounded-2xl border border-emerald-500/30 leading-relaxed text-xs shadow-sm space-y-2.5';
         botBubble.innerHTML = `
-          <div class="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
-            <i class="fa-solid fa-user-check"></i>
-            <span>专属顾问小边人工服务已接入</span>
+          <div class="text-[13px] font-bold text-[var(--apple-text)] flex items-center gap-1.5">
+            <span>👋 请添加微信 <strong class="text-emerald-600 dark:text-emerald-400 font-mono tracking-wider">BIANBM</strong></span>
           </div>
-          <p class="text-[var(--apple-text)] opacity-90 leading-relaxed">
-            您好！我是您的专属顾问<strong>小边</strong>。针对商务签约、四方协议加急、FSP/EA 折扣特批、海外主体合规开户或 Gemini 4 接口开白，欢迎直接添加我的企业微信获得 1 对 1 快速支持：
-          </p>
-          <div class="p-2.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-between gap-2 my-1">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm">
+
+          <div class="p-3 rounded-2xl bg-gradient-to-br from-emerald-500/12 via-emerald-500/6 to-teal-500/10 border border-emerald-500/25 flex items-center justify-between gap-3 shadow-2xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-lg shadow-xs flex-shrink-0">
                 <i class="fa-brands fa-weixin"></i>
               </div>
-              <div>
-                <div class="text-[10px] text-[var(--apple-sub)]">小边微信联系方式</div>
-                <div class="font-mono font-bold text-sm text-[var(--apple-text)] tracking-wider select-all">BIANBM</div>
+              <div class="min-w-0">
+                <div class="text-[10px] text-[var(--apple-sub)] font-medium">专属顾问微信号</div>
+                <div class="font-mono font-extrabold text-sm sm:text-base text-[var(--apple-text)] tracking-wider select-all">BIANBM</div>
               </div>
             </div>
             <button
               onclick="copyWechatText('BIANBM', this)"
-              class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-semibold text-xs transition flex items-center gap-1 shadow-sm"
-              title="一键复制微信号"
+              class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs transition-all flex items-center gap-1.5 shadow-sm flex-shrink-0 cursor-pointer"
+              title="点击一键复制微信号"
             >
-              <i class="fa-regular fa-copy text-[11px]"></i>
-              <span>复制微信号</span>
+              <i class="fa-regular fa-copy text-xs"></i>
+              <span>复制微信</span>
             </button>
           </div>
-          <div class="text-[10px] text-[var(--apple-sub)] flex items-center gap-1">
-            <i class="fa-solid fa-shield-halved text-emerald-500 text-[9px]"></i> 官方渠道资质认证 · 随时在线对接
-          </div>
+
+          <p class="text-[11px] text-[var(--apple-sub)] leading-relaxed">
+            添加时请备注您的企业名称或需求，小边将为您提供 1 对 1 架构咨询、四方协议商务签约及加急支持。
+          </p>
         `;
         chat.appendChild(botBubble);
         chat.scrollTop = chat.scrollHeight;
