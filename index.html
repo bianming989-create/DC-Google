@@ -241,7 +241,7 @@
       </div>
 
       <!-- 居中药丸胶囊搜索框 -->
-      <div class="flex-1 max-w-md mx-2 sm:mx-4">
+      <div class="flex-1 max-w-lg mx-2 sm:mx-4 relative" id="searchContainerWrapper">
         <div class="relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-[var(--apple-sub)]"></i>
           <input
@@ -249,8 +249,28 @@
             type="text"
             placeholder="搜索全站（例如：四方协议、Customer ID、12张证书、FSP、开白）..."
             class="w-full pl-9 pr-12 py-1.5 text-xs rounded-full bg-[rgba(0,0,0,0.05)] dark:bg-[rgba(255,255,255,0.08)] text-[var(--apple-text)] placeholder-[var(--apple-sub)] focus:outline-none focus:ring-2 focus:ring-[var(--apple-accent)] transition-all"
+            autocomplete="off"
           />
           <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[var(--apple-sub)] font-mono">⌘K</span>
+        </div>
+
+        <!-- Google 搜索风格浮层下拉卡片 -->
+        <div
+          id="searchResults"
+          class="hidden absolute left-0 right-0 top-full mt-2 w-full sm:w-[520px] max-w-[calc(100vw-24px)] apple-card p-3 shadow-2xl border border-[var(--apple-border)] z-50 backdrop-blur-xl bg-white/95 dark:bg-[#1c1c1e]/95 rounded-2xl max-h-[480px] flex flex-col"
+        >
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-[var(--apple-border)] text-[11px] text-[var(--apple-sub)]">
+            <span id="searchStats" class="flex items-center gap-1.5 font-medium">
+              <i class="fa-brands fa-google text-blue-500 text-xs"></i>
+              <span>Google 极速检索</span>
+            </span>
+            <button onclick="clearSearch()" class="hover:text-[var(--apple-text)] transition px-1.5 py-0.5 rounded text-[10px]">
+              ESC 关闭
+            </button>
+          </div>
+          <div id="searchMatches" class="overflow-y-auto space-y-2 pr-1 flex-1 divide-y divide-[var(--apple-border)]/40">
+            <!-- 动态渲染 Google 风格搜索结果 -->
+          </div>
         </div>
       </div>
 
@@ -457,8 +477,6 @@
       <!-- 文章顶部标头：面包屑导航 + 文章右上角官方附件与合同 (9份) -->
       <div class="flex items-center justify-between gap-3 pb-3.5 mb-6 border-b border-[var(--apple-border)] select-none relative">
         <div class="flex items-center gap-1.5 text-xs font-semibold text-[var(--apple-sub)]" id="breadcrumbTrail">
-          <span class="hover:text-[var(--apple-text)] cursor-pointer" onclick="navigateSection('home', '')"><i class="fa-solid fa-book-bookmark mr-1 text-[10px] text-blue-500"></i>知识中心</span>
-          <i class="fa-solid fa-chevron-right text-[9px] opacity-40"></i>
           <span id="breadcrumbCategory" class="text-[var(--apple-sub)]">合作伙伴与总代体系</span>
           <i class="fa-solid fa-chevron-right text-[9px] opacity-40"></i>
           <span id="breadcrumbSection" class="text-[var(--apple-text)] font-bold">准入合规与身份基石</span>
@@ -526,27 +544,23 @@
           <div class="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse"></div>
           <h3 class="text-xs sm:text-sm font-bold text-[var(--apple-text)]">AI 权威答疑助手</h3>
         </div>
-        <div class="relative group">
-          <button onclick="navigator.clipboard.writeText('BIANBM'); const t=document.getElementById('wechatToast'); if(t){t.classList.remove('hidden'); setTimeout(()=>t.classList.add('hidden'), 2000);}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-medium hover:bg-emerald-500/20 active:scale-95 transition shadow-xs cursor-pointer select-none" title="点击一键复制微信号">
-            <i class="fa-brands fa-weixin text-emerald-500 text-xs"></i>
-            <span>微信: <strong class="font-bold text-emerald-700 dark:text-emerald-300">BIANBM</strong></span>
-          </button>
-          <div id="wechatToast" class="hidden absolute top-full right-0 mt-1 z-50 bg-emerald-600 text-white text-[10px] px-2.5 py-1 rounded-md shadow-lg whitespace-nowrap flex items-center gap-1">
-            <i class="fa-solid fa-check text-[9px]"></i> 已复制微信号
-          </div>
-        </div>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-mono font-medium">小边在线</span>
       </div>
 
       <!-- 聊天消息流 -->
       <div id="chatMessages" class="flex-1 overflow-y-auto space-y-3 py-3 pr-1 text-xs">
         <div class="bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-3.5 rounded-2xl border border-[var(--apple-border)] leading-relaxed shadow-sm">
-          👋 您好！我是 <strong>DIGITAL CHINA & Google 知识库 AI 助手</strong>。<br/><br/>
-          已就绪全站知识（含 <strong>EA 商务框架、FSP 支出计划、CUD 深度折扣、神州数码香港总代四方协议、Select 升级 12 张证书</strong>）。欢迎随时提问！
+          👋 您好！我是<strong>小边</strong>，您的 Google Cloud 与官方合作伙伴服务专属顾问。<br/><br/>
+          已为您就绪全站官方架构、商务签约、风控合规与落地指引（含 <strong>EA / FSP 激励、四方协议、12张证书、三者不一致防封号</strong>等）。欢迎随时提问！
         </div>
       </div>
 
       <!-- 快捷提问气泡 -->
       <div class="py-2.5 flex flex-wrap gap-1.5 text-[11px] border-t border-[var(--apple-border)] flex-shrink-0">
+        <button onclick="triggerHumanService()" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold hover:bg-emerald-500/25 transition flex items-center gap-1 shadow-2xs">
+          <i class="fa-solid fa-headset text-[10px]"></i>
+          <span>小边人工服务</span>
+        </button>
         <button onclick="askPreset('为什么三者不一致会导致GCP封号与项目冻结？')" class="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition truncate max-w-full">
           三者不一致封号？
         </button>
@@ -668,14 +682,20 @@
         container.innerHTML = html;
       }
 
-      // 如果有目标章节，平滑滚动
+      // 如果有目标章节，平滑滚动并高亮聚焦
       if (targetHeadingText) {
         setTimeout(() => {
           if (!container) return;
-          const headings = container.querySelectorAll('h2, h1');
-          for (let h of headings) {
-            if (h.innerText.includes(targetHeadingText.trim()) || targetHeadingText.includes(h.innerText.trim())) {
-              h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const elements = container.querySelectorAll('h1, h2, h3, h4, p, li, strong');
+          const target = targetHeadingText.replace(/^[#*`_\s]+/, '').trim();
+          for (let el of elements) {
+            const elText = el.innerText.trim();
+            if (elText && (elText.includes(target) || target.includes(elText))) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              el.classList.add('ring-2', 'ring-blue-500', 'bg-blue-500/15', 'rounded-lg', 'p-1.5', 'transition-all', 'duration-700');
+              setTimeout(() => {
+                el.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-500/15');
+              }, 2200);
               break;
             }
           }
@@ -762,10 +782,36 @@
       }
     }
 
-    // 6. 全站搜索功能
+    // 6. 全站搜索功能 (Google 风格精准检索与详情直达)
     const searchInput = document.getElementById('searchInput');
     const searchResults = document.getElementById('searchResults');
     const searchMatches = document.getElementById('searchMatches');
+    const searchStats = document.getElementById('searchStats');
+
+    const docCatalogNames = {
+      home: '官方生态首页 (GCP & GWS)',
+      partner: '合作伙伴与总代体系 (DC001~004)',
+      ge: 'Cloud 与Gemini Enterprice 说明',
+      agent: 'Gemini Enterprice Agent Platform',
+      security: '核心错误代码与官方封号规则'
+    };
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+      }[tag] || tag));
+    }
+
+    function highlightSnippet(text, query) {
+      if (!query) return escapeHtml(text);
+      const safeText = escapeHtml(text);
+      const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+      return safeText.replace(regex, '<mark class="bg-yellow-200 dark:bg-yellow-800/80 text-blue-900 dark:text-yellow-100 font-bold px-0.5 rounded">$1</mark>');
+    }
 
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
@@ -776,55 +822,103 @@
         }
 
         const hits = [];
-        const sectionTitles = {
-          home: '官方生态首页 (GCP & GWS)',
-          partner: '合作伙伴与总代体系 (DC001~004)',
-          ge: 'Cloud 与Gemini Enterprice 说明',
-          agent: 'Gemini Enterprice Agent Platform'
-        };
 
-        for (const [key, md] of Object.entries(docs)) {
+        for (const [docKey, md] of Object.entries(docs)) {
           const lines = md.split('\n');
-          let curH = '';
-          for (let line of lines) {
-            if (line.startsWith('#')) {
-              curH = line.replace(/^#+\s*/, '');
+          let currentHeading = docCatalogNames[docKey];
+
+          for (let i = 0; i < lines.length; i++) {
+            const rawLine = lines[i].trim();
+            if (!rawLine) continue;
+
+            if (rawLine.startsWith('#')) {
+              currentHeading = rawLine.replace(/^#+\s*/, '').replace(/[*`_]/g, '');
             }
-            if (line.toLowerCase().includes(query)) {
+
+            const cleanLine = rawLine.replace(/^[#*`>_\-\d.]+\s*/, '').trim();
+            const lowerLine = cleanLine.toLowerCase();
+
+            if (lowerLine.includes(query)) {
+              let score = 1;
+              if (rawLine.startsWith('#')) score += 5; // 标题匹配加权
+              if (lowerLine.startsWith(query)) score += 2;
+
+              // 智能提取前后上下文摘要
+              const matchIdx = lowerLine.indexOf(query);
+              const start = Math.max(0, matchIdx - 28);
+              const end = Math.min(cleanLine.length, matchIdx + query.length + 50);
+              let snippet = (start > 0 ? '...' : '') + cleanLine.substring(start, end) + (end < cleanLine.length ? '...' : '');
+
               hits.push({
-                docKey: key,
-                heading: curH || sectionTitles[key],
-                snippet: line.replace(/[#*`>_]/g, '').trim().substring(0, 70)
+                docKey,
+                docName: docCatalogNames[docKey],
+                heading: currentHeading,
+                snippet,
+                score
               });
-              if (hits.length >= 8) break;
+
+              if (hits.length >= 24) break;
             }
           }
-          if (hits.length >= 8) break;
         }
 
-        if (hits.length > 0) {
+        // 按得分降序并去重
+        hits.sort((a, b) => b.score - a.score);
+        const topHits = hits.slice(0, 10);
+
+        if (topHits.length > 0) {
+          if (searchStats) {
+            searchStats.innerHTML = `<i class="fa-brands fa-google text-blue-500 mr-1"></i> 找到约 <strong class="text-[var(--apple-text)]">${hits.length}</strong> 条相关结果`;
+          }
           if (searchMatches) {
-            searchMatches.innerHTML = hits.map(h => `
+            searchMatches.innerHTML = topHits.map((h, idx) => `
               <div
-                onclick="navigateSection('${h.docKey}', '${h.heading.replace(/'/g, "\\'")}'); clearSearch();"
-                class="p-2 rounded-xl hover:bg-[var(--apple-hover)] cursor-pointer transition border border-transparent hover:border-[var(--apple-border)]"
+                onclick="selectSearchResult('${h.docKey}', '${h.heading.replace(/'/g, "\\'")}')"
+                class="pt-2 pb-2.5 px-2 rounded-xl hover:bg-[var(--apple-hover)] cursor-pointer transition group"
               >
-                <div class="flex items-center justify-between text-[11px] font-semibold text-[var(--apple-text)]">
-                  <span>${h.heading}</span>
-                  <span class="text-[9px] text-[var(--apple-sub)] font-mono uppercase">${h.docKey}</span>
+                <!-- 类似 Google 搜索的面包屑与网址路径 -->
+                <div class="flex items-center gap-1.5 text-[10px] text-[var(--apple-sub)] mb-0.5 truncate">
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-500 flex-shrink-0"></span>
+                  <span class="font-medium">${escapeHtml(h.docName)}</span>
+                  <i class="fa-solid fa-chevron-right text-[8px] opacity-40"></i>
+                  <span class="text-blue-500/80 dark:text-blue-400/80 truncate">${escapeHtml(h.heading)}</span>
                 </div>
-                <div class="text-[10px] text-[var(--apple-sub)] truncate mt-0.5">${h.snippet}...</div>
+
+                <!-- Google 风格的蓝色可点击标题 -->
+                <div class="text-xs sm:text-sm font-bold text-blue-600 dark:text-blue-400 group-hover:underline flex items-center justify-between">
+                  <span class="truncate">${escapeHtml(h.heading)}</span>
+                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-[var(--apple-border)] text-[var(--apple-sub)] font-mono font-normal flex-shrink-0 ml-2">直达</span>
+                </div>
+
+                <!-- 包含关键词高亮的核心上下文摘要 -->
+                <div class="text-[11px] text-[var(--apple-text)] opacity-85 leading-relaxed mt-1 line-clamp-2">
+                  ${highlightSnippet(h.snippet, query)}
+                </div>
               </div>
             `).join('');
           }
           if (searchResults) searchResults.classList.remove('hidden');
         } else {
+          if (searchStats) {
+            searchStats.innerHTML = `<i class="fa-brands fa-google text-blue-500 mr-1"></i> 检索结果`;
+          }
           if (searchMatches) {
-            searchMatches.innerHTML = '<div class="p-3 text-center text-xs text-[var(--apple-sub)]">未匹配到相关条目</div>';
+            searchMatches.innerHTML = `
+              <div class="py-8 text-center text-xs text-[var(--apple-sub)] space-y-2">
+                <i class="fa-regular fa-folder-open text-2xl opacity-40"></i>
+                <div>未检索到与 "<strong>${escapeHtml(query)}</strong>" 相关的章节内容</div>
+                <div class="text-[10px] opacity-70">提示：可尝试缩短关键词或搜索「四方协议」、「FSP」、「封号」、「12张证书」等</div>
+              </div>
+            `;
           }
           if (searchResults) searchResults.classList.remove('hidden');
         }
       });
+    }
+
+    function selectSearchResult(docKey, heading) {
+      navigateSection(docKey, heading);
+      clearSearch();
     }
 
     function clearSearch() {
@@ -832,11 +926,24 @@
       if (searchResults) searchResults.classList.add('hidden');
     }
 
+    // 点击页面空白处自动关闭搜索下拉框
+    document.addEventListener('click', (e) => {
+      const searchWrapper = document.getElementById('searchContainerWrapper');
+      if (searchWrapper && !searchWrapper.contains(e.target)) {
+        if (searchResults) searchResults.classList.add('hidden');
+      }
+    });
+
     // 快捷键 ⌘K / Ctrl+K 聚焦搜索
     window.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        if (searchInput) searchInput.focus();
+        if (searchInput) {
+          searchInput.focus();
+          if (searchInput.value.trim()) {
+            searchInput.dispatchEvent(new Event('input'));
+          }
+        }
       }
       if (e.key === 'Escape') {
         clearSearch();
@@ -867,6 +974,12 @@
     }
 
     function askQuestion(query) {
+      const lower = query.toLowerCase();
+      if (lower.includes('小边') || lower.includes('人工') || lower.includes('微信') || lower.includes('联系方式') || lower.includes('bianbm')) {
+        triggerHumanService();
+        return;
+      }
+
       const chat = document.getElementById('chatMessages');
       if (!chat) return;
 
@@ -986,13 +1099,98 @@
 - **Google AI Studio**：通过信用卡个人直接绑定绑卡消费，**无法纳入总代账单**，无官方返点，不支持对公税票。企业必须开通企业级 Agent Platform！`;
       }
 
-      if (lower.includes('存疑') || lower.includes('问题') || lower.includes('待确认')) {
-        return `**当前业务与政策存疑清单（待业务确认）**：
-1. **域名后缀例外**：除严禁 \`.cn\` 外，大陆托管的 \`.com\` 或国别后缀（\`.hk\` / \`.cc\`）是否有白名单审核例外？
-2. **担保公司实缴要求**：国内四方协议担保公司是否有实缴资本底线要求？小微团队是否可用保证金抵扣？
-3. **FSP 席位费抵扣**：Gemini Enterprise 席位月费（$30/$50）是否可折抵 FSP 承诺底线？
-4. **考券发放规则**：初始提供的 3~5 张考券有效期与核销机制具体政策。`;
+    // 7.1 小边人工服务与微信号复制交互
+    function triggerHumanService() {
+      const chat = document.getElementById('chatMessages');
+      if (!chat) return;
+
+      // 用户提问气泡
+      const userBubble = document.createElement('div');
+      userBubble.className = 'bg-blue-600 text-white p-2.5 rounded-2xl ml-auto max-w-[85%] leading-relaxed text-xs shadow-xs';
+      userBubble.innerHTML = '<i class="fa-solid fa-headset mr-1"></i> 呼叫小边人工服务';
+      chat.appendChild(userBubble);
+      chat.scrollTop = chat.scrollHeight;
+
+      // 顾问回复卡片
+      setTimeout(() => {
+        const botBubble = document.createElement('div');
+        botBubble.className = 'bg-[rgba(0,0,0,0.03)] dark:bg-[rgba(255,255,255,0.05)] text-[var(--apple-text)] p-3 rounded-2xl border border-emerald-500/30 leading-relaxed text-xs shadow-sm space-y-2';
+        botBubble.innerHTML = `
+          <div class="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
+            <i class="fa-solid fa-user-check"></i>
+            <span>专属顾问小边人工服务已接入</span>
+          </div>
+          <p class="text-[var(--apple-text)] opacity-90 leading-relaxed">
+            您好！我是您的专属顾问<strong>小边</strong>。针对商务签约、四方协议加急、FSP/EA 折扣特批、海外主体合规开户或 Gemini 4 接口开白，欢迎直接添加我的企业微信获得 1 对 1 快速支持：
+          </p>
+          <div class="p-2.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-between gap-2 my-1">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm">
+                <i class="fa-brands fa-weixin"></i>
+              </div>
+              <div>
+                <div class="text-[10px] text-[var(--apple-sub)]">小边微信联系方式</div>
+                <div class="font-mono font-bold text-sm text-[var(--apple-text)] tracking-wider select-all">BIANBM</div>
+              </div>
+            </div>
+            <button
+              onclick="copyWechatText('BIANBM', this)"
+              class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-semibold text-xs transition flex items-center gap-1 shadow-sm"
+              title="一键复制微信号"
+            >
+              <i class="fa-regular fa-copy text-[11px]"></i>
+              <span>复制微信号</span>
+            </button>
+          </div>
+          <div class="text-[10px] text-[var(--apple-sub)] flex items-center gap-1">
+            <i class="fa-solid fa-shield-halved text-emerald-500 text-[9px]"></i> 官方渠道资质认证 · 随时在线对接
+          </div>
+        `;
+        chat.appendChild(botBubble);
+        chat.scrollTop = chat.scrollHeight;
+      }, 250);
+    }
+
+    function copyWechatText(wechatId, btn) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(wechatId).then(() => {
+          showCopySuccess(btn);
+        }).catch(() => {
+          fallbackCopyText(wechatId, btn);
+        });
+      } else {
+        fallbackCopyText(wechatId, btn);
       }
+    }
+
+    function fallbackCopyText(text, btn) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showCopySuccess(btn);
+      } catch (err) {
+        alert('请手动复制微信号: ' + text);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function showCopySuccess(btn) {
+      if (!btn) return;
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-check text-[11px]"></i> 已复制微信!';
+      btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
+      btn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+        btn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+        btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+      }, 2000);
+    }
 
       return `**知识库查询提示**：
 针对您的问题 **"${q}"**，建议在左侧菜单选择对应的模块：
