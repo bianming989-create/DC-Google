@@ -256,30 +256,6 @@
 
       <!-- 右侧主题切换与极简按钮 -->
       <div class="flex items-center space-x-2 sm:space-x-3">
-        <!-- 顶部右上角微信联系胶囊 -->
-        <div class="relative">
-          <button
-            onclick="navigator.clipboard.writeText('BIANBM'); const t=document.getElementById('navWechatToast'); if(t){t.classList.remove('hidden'); setTimeout(()=>t.classList.add('hidden'), 2000);}"
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-mono text-xs font-semibold hover:bg-emerald-500/20 active:scale-95 transition shadow-xs cursor-pointer select-none"
-            title="点击一键复制微信号"
-          >
-            <i class="fa-brands fa-weixin text-emerald-500 text-sm"></i>
-            <span>微信: <strong class="font-bold text-emerald-700 dark:text-emerald-300">BIANBM</strong></span>
-          </button>
-          <div id="navWechatToast" class="hidden absolute top-full right-0 mt-1.5 z-50 bg-emerald-600 text-white text-[10px] px-2.5 py-1 rounded-md shadow-lg whitespace-nowrap flex items-center gap-1">
-            <i class="fa-solid fa-check text-[9px]"></i> 已复制微信号: BIANBM
-          </div>
-        </div>
-
-        <button
-          onclick="toggleChatDrawer()"
-          class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[rgba(0,113,227,0.08)] text-[var(--apple-accent)] hover:opacity-80 transition"
-          title="展开智能问答"
-        >
-          <i class="fa-solid fa-sparkles text-[10px]"></i>
-          <span class="hidden sm:inline">AI 问答助手</span>
-        </button>
-
         <a
           href="attachments/Google_Cloud_DigitalChina_Full_Package.zip"
           download
