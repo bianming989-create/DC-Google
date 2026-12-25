@@ -276,14 +276,6 @@
 
       <!-- 右侧主题切换与极简按钮 -->
       <div class="flex items-center space-x-2 sm:space-x-3">
-        <button
-          onclick="triggerHumanService()"
-          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 transition cursor-pointer shadow-2xs active:scale-95"
-          title="点击秒级弹出小边微信专属顾问卡片"
-        >
-          <i class="fa-solid fa-headset text-[11px]"></i>
-          <span>小边人工服务</span>
-        </button>
         <a
           href="attachments/Google_Cloud_DigitalChina_Full_Package.zip"
           download
@@ -1103,12 +1095,7 @@
         chat.appendChild(botBubble);
         chat.scrollTop = chat.scrollHeight;
 
-        // 如果资料不确定/无准确权威条款，自动弹出小边微信卡片 Modal，确保用户无遗漏
-        if (uncertain) {
-          setTimeout(() => {
-            openWechatModal();
-          }, 500);
-        }
+
       }, 250);
     }
 
@@ -1245,38 +1232,8 @@
       };
     }
 
-    // 7.1 小边专属微信号居中弹窗卡片控制
-    function openWechatModal() {
-      const modal = document.getElementById("wechatCardModal");
-      if (modal) {
-        modal.classList.remove("hidden");
-        modal.classList.add("flex");
-        document.body.style.overflow = "hidden";
-      }
-    }
-
-    function closeWechatModal() {
-      const modal = document.getElementById("wechatCardModal");
-      if (modal) {
-        modal.classList.add("hidden");
-        modal.classList.remove("flex");
-        document.body.style.overflow = "";
-      }
-    }
-
-    // 监听 ESC 键关闭微信号弹窗
-    window.addEventListener("keydown", function(e) {
-      if (e.key === "Escape") {
-        closeWechatModal();
-      }
-    });
-
-    // 7.2 小边人工服务统一触发入口（秒级弹出卡片 + 聊天流展示）
+    // 7.2 小边人工服务统一触发入口（直接在对话窗口展示回复）
     function triggerHumanService() {
-      // 1. 立刻秒级居中弹出微信号卡片弹窗
-      openWechatModal();
-
-      // 2. 同时在 AI 答疑消息流中展示专属卡片（若右侧容器存在）
       const chat = document.getElementById("chatMessages");
       if (!chat) return;
 
@@ -1375,8 +1332,6 @@
     }
 
     // 显式挂载到全局 window 确保内联 onclick 可直接执行
-    window.openWechatModal = openWechatModal;
-    window.closeWechatModal = closeWechatModal;
     window.triggerHumanService = triggerHumanService;
     window.copyWechatText = copyWechatText;
 
@@ -1406,89 +1361,5 @@
     updateBreadcrumbs('home', 'GCP & GWS 官方介绍与生态全景');
     renderDoc('home');
 </script>
-  <!-- ========================================== -->
-  <!-- 小边专属人工服务 - 居中弹窗卡片 (WeChat Modal) -->
-  <!-- ========================================== -->
-  <div
-    id="wechatCardModal"
-    class="fixed inset-0 z-[999] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-md transition-opacity duration-200 select-none"
-    role="dialog"
-    aria-modal="true"
-  >
-    <!-- 背景遮罩点击关闭 -->
-    <div class="fixed inset-0" onclick="closeWechatModal()"></div>
-
-    <!-- 弹窗主体卡片 -->
-    <div
-      class="relative w-full max-w-sm sm:max-w-md bg-white dark:bg-[#1c1c1e] text-[var(--apple-text)] rounded-3xl p-6 sm:p-7 shadow-2xl border border-[var(--apple-border)] z-10 transform transition-all duration-300 flex flex-col items-center text-center scale-100"
-      onclick="event.stopPropagation()"
-    >
-      <!-- 右上角关闭按钮 -->
-      <button
-        onclick="closeWechatModal()"
-        class="absolute right-4 top-4 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 text-[var(--apple-sub)] hover:text-[var(--apple-text)] transition flex items-center justify-center cursor-pointer"
-        title="关闭"
-      >
-        <i class="fa-solid fa-xmark text-sm"></i>
-      </button>
-
-      <!-- 顾问头像/服务图标 -->
-      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center text-2xl shadow-lg shadow-emerald-500/25 mb-3.5">
-        <i class="fa-solid fa-headset"></i>
-      </div>
-
-      <!-- 状态胶囊 -->
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold mb-2">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>Google Cloud & DC HK 官方专属顾问</span>
-      </div>
-
-      <h3 class="text-xl font-extrabold text-[var(--apple-text)] tracking-tight">小边专属人工咨询服务</h3>
-      <p class="text-xs text-[var(--apple-sub)] mt-1 max-w-xs leading-relaxed">
-        提供海外主体合规、四方协议风控、FSP 测算及开白 1 对 1 快速响应
-      </p>
-
-      <!-- 微信号核心展示区 -->
-      <div class="w-full my-4 p-4 rounded-2xl bg-gradient-to-br from-emerald-500/12 via-emerald-500/6 to-teal-500/10 border border-emerald-500/30 flex flex-col items-center gap-2.5 shadow-2xs">
-        <div class="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-          <i class="fa-brands fa-weixin text-base"></i>
-          <span>专属顾问微信号</span>
-        </div>
-        <div id="modalWechatText" class="font-mono text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-wider select-all py-0.5">
-          BIANBM
-        </div>
-        <button
-          id="modalCopyBtn"
-          onclick="copyWechatText(BIANBM, this)"
-          class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer group"
-        >
-          <i class="fa-regular fa-copy group-hover:scale-110 transition-transform"></i>
-          <span>一键复制微信号</span>
-        </button>
-      </div>
-
-      <!-- 服务范围提示 -->
-      <div class="w-full text-left bg-black/[0.02] dark:bg-white/[0.03] p-3 rounded-xl border border-[var(--apple-border)] text-[11px] text-[var(--apple-sub)] space-y-1 mb-4">
-        <div class="font-semibold text-[var(--apple-text)] flex items-center gap-1.5 mb-1">
-          <i class="fa-solid fa-circle-check text-emerald-500 text-[10px]"></i> 1对1 咨询服务范围：
-        </div>
-        <div class="pl-3.5 space-y-0.5">
-          <div>• 海外主体合规与 Cloud Identity 免费开通加急</div>
-          <div>• 神州数码四方协议、国内连带保证与授信账期</div>
-          <div>• Partner Network Hub 绑定总代与商机报备</div>
-          <div>• EA / FSP 架构折扣测算、12张考券领取与申诉</div>
-        </div>
-      </div>
-
-      <!-- 底部关闭按钮 -->
-      <button
-        onclick="closeWechatModal()"
-        class="w-full py-2 text-xs font-medium text-[var(--apple-sub)] hover:text-[var(--apple-text)] transition cursor-pointer"
-      >
-        稍后再说 / 关闭窗口
-      </button>
-    </div>
-  </div>
-
 </body>
 </html>
